@@ -1,0 +1,27 @@
+# 中文小说创作 Skills
+
+本地技能与谷歌盘工作流的公开合集。正文、专属大纲、私人链接、登录资料和单书案例底稿不随仓库分发。
+
+## 怎么用
+
+先读创作与编辑入口。按任务整目录复制所需 Skill，保持引用相对路径。已有小说遵循自己的叙述风格、正文事实与授权范围。
+
+- [创作与编辑入口](skills/webnovel-craft-master/SKILL.md)
+- [长篇全流程](skills/webnovel-full-pipeline/SKILL.md)
+- [中文分章写作](skills/chinese-novelist/SKILL.md)
+- [悬疑与规则叙事](skills/fanqie-suspense-playbook/SKILL.md)
+- [剧情压力测试](skills/webnovel-plot-auditor/SKILL.md)
+- [去模板感与语言精修](skills/webnovel-anti-ai-craft/SKILL.md)
+- [连续性、伏笔和状态](skills/novel-state-manager/SKILL.md)
+- [番茄连载流程](skills/fanqie-serial-workflow/SKILL.md)
+- [草稿和发布工具](skills/fanqie-novel-publisher/SKILL.md)
+- [云盘长篇双档工作流](skills/cloud-novel-serial-craft/SKILL.md)
+- [连载防结构复读](skills/novel-innovation-guard/SKILL.md)
+- [起点长篇连载与云盘同步](skills/qidian-serial-drive-sync/SKILL.md)
+- [人物关系与长篇连载节奏](skills/relationship-serial-craft/SKILL.md)
+
+[云盘工作流指南](guide/drive-workflows/) · [自检与去模板指南](guide/writing-audit/)
+
+## 授权
+
+原创整理及新增模块按 [MIT](LICENSE) 分发。chinese-novelist 保留 [PenglongHuang 的原许可证](skills/chinese-novelist/LICENSE)。安装不会登录、上传章节或发布。
