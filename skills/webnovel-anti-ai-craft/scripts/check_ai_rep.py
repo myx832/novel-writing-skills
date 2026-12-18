@@ -17,6 +17,7 @@
   11. 统计全章 2 字词高频榜与“的”字长定语嵌套黄灯提示（辅助人工读感自审）
 """
 
+import argparse
 import re
 import sys
 from collections import Counter
@@ -237,9 +238,29 @@ def audit_file(path: str) -> int:
     return issues
 
 
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(
+        description="扫描 UTF-8 章节文件中的重复和模板化写法，辅助人工审稿。",
+        epilog="退出码：0 无失败项；1 命中失败项；2 参数或文件错误。",
+    )
+    parser.add_argument("files", metavar="章节文件", nargs="+", help="一个或多个 UTF-8 文本路径")
+    args = parser.parse_args(argv)
+
+    total = 0
+    unreadable = False
+    for path in args.files:
+        try:
+            total += audit_file(path)
+        except UnicodeError:
+            print(f"无法读取「{path}」：请保存为 UTF-8 文本再试。", file=sys.stderr)
+            unreadable = True
+        except OSError as exc:
+            print(f"无法读取「{path}」：{exc.strerror or exc}", file=sys.stderr)
+            unreadable = True
+    if unreadable:
+        return 2
+    return 1 if total else 0
+
+
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        print("用法: python3 check_ai_rep.py <file1.txt> [file2.txt ...]")
-        sys.exit(1)
-    total = sum(audit_file(p) for p in sys.argv[1:])
-    sys.exit(1 if total > 0 else 0)
+    sys.exit(main())
