@@ -10,3 +10,10 @@ dialog{max-width:min(780px,94vw);width:100%;max-height:90vh;color:var(--ink)}dia
 @media(max-width:900px){body{padding:0}aside{position:static;width:100%;display:flex;flex-direction:row;align-items:center;justify-content:space-between;padding:10px 22px}.logo{margin:0}.recent,.bottom,.logo span{display:none}nav{display:flex}nav button{white-space:nowrap;gap:6px;font-size:14px;padding:6px 11px}.hero{padding-top:52px}.ideasgrid{gap:10px}}
 @media(max-width:670px){aside{display:block;padding:13px 12px 5px}.logo{margin:0 7px 9px}.logo img{width:28px}.logo b{font-size:21px}.logo span{display:block}nav{gap:3px}nav button{font-size:13px;justify-content:center;height:37px}nav svg{display:none}main{padding:0 15px 50px}.hero{padding:28px 0 93px;background-size:410px auto;background-position:bottom right}.hero h1{font-size:31px;margin:8px 0}.hero p{font-size:13px;max-width:52%}.composer,.box,dialog{padding:18px 16px}.fields label{padding:5px 9px}.fields input[type=number]{width:50px}#wish{font-size:16px;height:106px}.ideasgrid,.pair{grid-template-columns:1fr}.pair{gap:5px}.ticket{padding:15px}.ticket b{margin:4px 0}.foot .primary{width:100%}.mini{padding-top:16px}.title h1,h1{font-size:27px}.choice{display:block}.choice b{display:block;width:100%}.shelfitem{gap:12px}.top{margin-top:24px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.modes,.tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.modes button,.tags button{font-size:14px;padding:7px 13px;border-radius:18px}
+.modes .on{background:var(--green);color:#fff}
+.tags button{font-size:13px;color:#44675a;background:#f1f5ef;padding:5px 12px}
+.tags button:hover{background:#dcece2}
+.composer #wish{height:84px;margin-bottom:6px}
+@media(max-width:650px){.foot .tools,.foot .tools button{width:100%}}

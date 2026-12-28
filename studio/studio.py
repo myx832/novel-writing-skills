@@ -3,7 +3,7 @@
 import json, os, secrets, sqlite3, sys, threading, time, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import writer, craft, models, library
+import writer, craft, models, library, directions
 
 ROOT=Path(__file__).resolve().parent
 HOME=Path(os.getenv('SHIYE_HOME') or Path.home()/'Library/Application Support/Shiye')
@@ -65,7 +65,7 @@ def state():
                           pages=len(b['pages']),intro=b['plan']['hook'],demo=b.get('demo',False)))
     available=models.available()
     available['codex']['ready']=bool(writer.CODEX)
-    return dict(example=(ROOT/"example.json").is_file(),books=sorted(books,key=lambda b:-b['time']),prefs=prefs(),providers=available,
+    return dict(books=sorted(books,key=lambda b:-b['time']),prefs=prefs(),providers=available,
                 memory=sorted(get('memory',[]),key=lambda m:-m['time']),task=task)
 
 def check_book(data):
@@ -80,6 +80,8 @@ def check_book(data):
 def validate_spec(s):
     if not s['wish'].strip() or type(s["count"]) is not int or type(s["size"]) is not int or not 1<=s['count']<=1500 or not 500<=s['size']<=6000:
         raise ValueError('请填写阅读愿望，章数范围 1–1500，章长范围 500–6000。')
+    if s.get('keywords') and not directions.words(s['wish']):
+        raise ValueError('请输入至少一个关键词。')
     for key in ['like','wish','avoid','genre']:
         if not isinstance(s[key],str) or len(s[key])>5000:
             raise ValueError('输入过长，请缩短至 5000 字以内。')
@@ -95,10 +97,27 @@ def route_id(config):
 
 def work(data,b):
     action=data['kind']
-    spec=b['spec'] if b else data['spec']
+    spec=dict(b['spec'] if b else data['spec'])
+    if action=='plan' and data.get('repitch'):
+        spec.pop('selected',None)
     with lock:
         settings=prefs()
     note=data.get('note','')
+    if spec.get('keywords'):
+        spec['keywords']=directions.words(spec['wish'])
+    if action=='paths':
+        cfg=settings['routes']['plan']
+        with lock:
+            task.update(message='比较三个不同的故事方向',model=route_id(cfg))
+            rules=craft.recall(get('memory',[]),'',route_id(cfg))
+        paths=directions.explore(spec,cfg,stop,rules,data.get('previous'),note)
+        if stop.is_set():
+            raise ValueError('已停止。')
+        with lock:
+            task.update(options=paths,spec=spec)
+        return
+    if action=='plan' and data.get('selected'):
+        spec['selected']=data['selected']
     def run(kind,extra=''):
         stage={'review':'review','draft':'draft','revise':'draft'}.get(kind,'plan')
         config=settings['routes'][stage]
@@ -106,12 +125,13 @@ def work(data,b):
         with lock:
             if stop.is_set():
                 raise ValueError('已取消，已完成的内容保留。')
-            task['message']=dict(plan='构思书名与全书大纲',titles='重拟五个书名',draft='写第 %d 章'%((len(b['pages']) if b else 0)+1),
+            task['message']=dict(plan='构思书名与全书大纲',titles='重拟书名',draft='写第 %d 章'%((len(b['pages']) if b else 0)+1),
                 more='展开后续章纲',revise='修改人物语言与场景',review='逐段审读与核对偏好')[kind]
             task['model']=key
             rules=craft.recall(get('memory',[])+library.memory(b['id'] if b else ''),b['id'] if b else '',key)
-            tag,guide=library.guidance(config['provider'],spec['genre'],config['model'])
-            rules.append(guide)
+            if spec.get('guidance') and kind in ('draft','review','revise'):
+                _,guide=library.guidance(config['provider'],spec['genre'],config['model'])
+                rules.append('下列条目只供有需要时参考，所有节拍和数字建议均可舍弃。'+guide)
             if b and kind in ('draft','revise','review','more'):
                 rules.append(library.recall(b['id'],len(b['pages'])+int(kind!='review' and kind!='revise')))
         pages=safe_pages(b['pages']) if b and kind!='plan' else []
@@ -148,7 +168,7 @@ def work(data,b):
             extra=dump(dict(审稿=p[-1].get('review'),提示=p[-1]['signals']))
         v,key=run('revise' if rewrite else 'draft',extra)
         if len(v['body'])<spec['size']*.55:
-            raise ValueError('正文过短，未替换已有内容。可调整要求后重试。')
+            v['length_note']='篇幅明显短于预期，请检查是否完整。'
         if rewrite:
             p.pop()
         cfg=settings['routes']['draft']
@@ -158,17 +178,12 @@ def work(data,b):
         checkpoint()
     if action=='plan':
         result,key=run('plan')
+        if b and data.get('repitch') and result['outline'].strip()==b['plan']['outline'].strip():
+            raise ValueError('总纲与原版相同，未新增副本，请重试。')
         b=create(spec,result)
         b['planner']=key
         b['instruction']=note
         checkpoint()
-        if data.get('first'):
-            page()
-            if data.get('polish'):
-                review()
-                if b['pages'][-1]['review']['issues'] or b['pages'][-1]['signals'] or b['pages'][-1]['radar']['red_flags']:
-                    page(True)
-                    review()
     elif action=='titles':
         v,_=run('titles')
         b['plan']['titles']=v['titles']
@@ -185,10 +200,10 @@ def work(data,b):
             page(action=='revise')
             if data.get('polish'):
                 review()
-                if b['pages'][-1]['review']['issues'] or b['pages'][-1]['signals'] or b['pages'][-1]['radar']['red_flags']:
+                if b['pages'][-1]['review']['issues']:
                     page(True)
                     review()
-                    if b['pages'][-1]['review']['issues'] or b['pages'][-1]['signals'] or b['pages'][-1]['radar']['red_flags']:
+                    if b['pages'][-1]['review']['issues']:
                         raise ValueError('复核仍有疑点，保留候选并暂停。请查看审稿。')
 
 def worker(data,b):
@@ -246,14 +261,9 @@ def api(command,data):
                     m['active']=not m['active']
             if scope=='all': put('memory',records)
             else: library.set_memory(scope,records)
-    elif command=='example':
-        d=json.loads((ROOT/'example.json').read_text())
-        b=create(d['spec'],d['plan'],True)
-        b['pages']=d.get('pages',[])
-        return save(b)
     elif command=='start':
         b=check_book(data) if data.get('id') else None
-        if data['kind'] not in ('plan','titles','more','review','revise','draft') or (not b and data['kind']!='plan'):
+        if data['kind'] not in ('plan','paths','titles','more','review','revise','draft') or (not b and data['kind'] not in ('plan','paths')):
             raise ValueError('请先开书')
         validate_spec(b['spec'] if b else data['spec'])
         if b and data['kind']=='revise' and len(b['pages'])==b.get('sealed',0):
@@ -283,7 +293,9 @@ def api(command,data):
             raise ValueError('内容不能为空')
         if field in ('body','state','title','event','payoff') and (type(data['i']) is not int or data['i']<b.get('sealed',0)):
             raise ValueError('不能改动已定稿章节。')
-        if field=='name':
+        if field=='guidance' and value in ('on','off'):
+            b['spec']['guidance']=value=='on'
+        elif field=='name':
             b['name']=value[:120]
         elif field in ('intro','hook','outline','ending','theme','world'):
             b['plan'][field]=value
@@ -298,6 +310,7 @@ def api(command,data):
                     remember(rule,b['id'],p['model'])
                 p.update(signals=craft.audit(value,b['pages'][:i]),pending=True,radar=library.radar(value,p.get('tag','gpt')))
                 p.pop('review',None)
+                p.pop('length_note',None)
             else:
                 p.pop('pending',None)
             p[field]=value

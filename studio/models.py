@@ -15,8 +15,31 @@ PROVIDERS={
  'compatible': ('其他兼容模型',os.getenv('SHIYE_CHAT_URL',''),'SHIYE_CHAT_KEY','先满足指定角色与承接条件，文中不输出思考、字段名、提纲或操作说明。')
 }
 
+# Short planning suggestions are independent of prose editing instructions.
+PLANNING={
+ 'codex':'核对情节能否自然发生，删掉为了让每栏都有内容而硬塞的事。',
+ 'openai':'检查过度对称的起承转合，留住人物临时改变主意带来的后果。',
+ 'gemini':'先分清读者想保留的内容和举例，别把所有背景都扩成支线。',
+ 'claude':'看看漂亮的概括背后，能否说清是谁做了哪件事。',
+ 'deepseek':'保留能改变人物处境的因果，省去逐步推演和论证口吻。',
+ 'kimi':'沿着读者感兴趣的关系梳理跨卷变化，避免中段只是重复前情。',
+ 'qwen':'检查几个人是否都在替同一个观点说话，给他们不同的眼前打算。',
+ 'glm':'从人物能知道的事往前想，看看有没有借巧合或降智硬转弯。',
+ 'grok':'检查笑点或狠话有没有盖过人物本来的处境。',
+ 'ollama':'先想清一条能说完整的主线，按需添加人物和支线。',
+ 'compatible':'按读者的偏好决定故事轻重，避免把题材标签当情节。'
+}
+
+def hint(config,enabled,planning):
+    provider=config['provider']
+    if provider=='compatible':
+        model=config['model'].lower()
+        provider=next((k for k in PLANNING if k in model),'openai' if 'gpt' in model else provider)
+    built_in=PLANNING[provider] if planning else PROVIDERS[provider][3]
+    return '\n'.join(filter(None,[built_in if enabled else '',config.get('tip')]))
+
 def available():
-    return {k:dict(name=v[0],tip=v[3],env=v[2],ready=bool(v[1] and (not v[2] or os.getenv(v[2])))) for k,v in PROVIDERS.items()}
+    return {k:dict(name=v[0],tip=v[3],planning=PLANNING[k],env=v[2],ready=bool(v[1] and (not v[2] or os.getenv(v[2])))) for k,v in PROVIDERS.items()}
 
 def request_parts(config,prompt,schema):
     provider=config['provider']

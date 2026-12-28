@@ -8,7 +8,6 @@ test -e "$skills/novel-workbench-ultra/scripts/memory_engine.py"
 res="$target/Contents/Resources"
 mkdir -p "$res/skills" "$target/Contents/MacOS"
 cp *.py "$res/"
-if [ -f example.json ]; then cp example.json "$res/"; fi
 cp -R web "$res/"
 for skill in webnovel-craft-master webnovel-anti-ai-craft webnovel-horror-serial-craft novel-workbench-ultra; do
     mkdir -p "$res/skills/$skill"
@@ -26,8 +25,8 @@ cat > "$target/Contents/Info.plist" <<'PLIST'
 <key>CFBundleDisplayName</key><string>拾页</string>
 <key>CFBundleName</key><string>拾页</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>1</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleVersion</key><string>2</string>
+<key>CFBundleShortVersionString</key><string>1.1</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PLIST

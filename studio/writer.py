@@ -18,9 +18,10 @@ def many(item=TEXT):
 TITLE = obj(name=TEXT, angle=TEXT)
 CHAPTER = obj(title=TEXT, event=TEXT, payoff=TEXT)
 SCHEMAS = {
+    'paths':obj(options=many(obj(title=TEXT,story=TEXT,draw=TEXT,risk=TEXT))),
     'plan': obj(titles=many(TITLE), genre=TEXT, theme=TEXT, hook=TEXT, intro=TEXT, match=many(),
         world=TEXT, cast=many(obj(name=TEXT,role=TEXT,desire=TEXT,arc=TEXT)),
-        outline=TEXT, volumes=many(obj(title=TEXT,plot=TEXT,turn=TEXT)),
+        outline=TEXT, volumes=many(obj(title=TEXT,plot=TEXT,turn=TEXT,end={'type':'integer'})),
         clues=many(obj(setup=TEXT,answer=TEXT)), chapters=many(CHAPTER), ending=TEXT),
     'more':obj(chapters=many(CHAPTER)),
     'titles':obj(titles=many(TITLE)),
@@ -30,22 +31,19 @@ SCHEMAS = {
 }
 
 def reference(horror,writing):
-    files = [('webnovel-craft-master','references/chapter-craft.md' if writing else 'SKILL.md')]
-    if writing:
-        files.append(('webnovel-anti-ai-craft','SKILL.md'))
     if horror:
-        files.append(('webnovel-horror-serial-craft','references/horror-and-serial-techniques.md'))
-    notes=[]
-    for skill,rel in files:
-        for base in TOOLS:
-            path=base/skill/rel
-            if path.is_file():
-                notes.append(path.read_text(encoding='utf8'))
-                break
-    return '\n'.join(notes)
+        return '纯灵异可关注非人存在自身的行动、熟悉生活中不再可靠的东西。依本书约定，可保留未知。'
+    return ''
 
-def split(total, parts):
-    return [(i*total//parts+1,(i+1)*total//parts) for i in range(parts)]
+def ranges(n,volumes):
+    # The model chooses uneven end positions. Reject malformed ranges before saving.
+    ends=[v.get('end') for v in volumes]
+    valid=(bool(ends) and all(type(x) is int for x in ends) and ends==sorted(set(ends))
+           and ends[0]>0 and ends[-1]==n)
+    if not valid:
+        raise ValueError('卷界不连续或未覆盖全书，请重试。')
+    for start,v in zip([0]+ends,volumes):
+        v['start']=start+1
 
 def prompt(kind, spec, plan, pages, note):
     n=spec['count']
@@ -58,25 +56,24 @@ def prompt(kind, spec, plan, pages, note):
 所有文本用自然简体中文。标题不带书名号、章号和卷号。输出不要 Markdown、流程话术或未完成占位。"""
     data=dict(读者要求=spec,本次补充=note)
     if kind=='plan':
-        parts=min(8,max(1,round(n**0.5/2)),n)
-        task=f"""一次完成一份可写、可读的原创开书方案，共{n}章。卷章范围指定为{split(n,parts)}。先比较不同故事因果，选最贴近读者的一个写深写实。
-titles 恰好5个不同风格的候选书名与各自吸引点angle，最佳放首位。genre 写具体题材，theme 写书的命题，hook 是一句话吸引力，intro 是不剧透的读者简介。
-match 列三条具体的偏好或禁忌如何影响情节。world 写世界边界和代价。cast 写3至5个有独立愿望、矛盾和变化的人物。
-outline 写从起因到重要转折、高潮与最终结果的完整因果总纲，约350字。volumes 恰好{parts}卷，每卷的plot写具体事件与抉择，turn是不可逆结果。
-clues 给三处呼应，说明埋设及回收位置。ending 写清结局和情感兑现。
-chapters 仅写前{min(n,5)}章，严格按卷序，对每章给具体标题、事件细纲event（人物行动、阻碍及结果）和读者回报payoff。若尚未到结局不能提前收尾。"""
+        task=f"""只做开书策划。输出结构供软件展示，不能把字段顺序当成叙事节拍，不写正文或试读片段。按读者要求计划{n}章。
+如果给了关键词，先把词之间能长出故事的关系弄清楚。不确定的词保留解释空间，不必逐词点名。若指定一个方向，以此为准。想一想读者最愿意等哪件事，哪些只是换皮。不要把最顺手的类型套路直接交稿。若把人名和背景抽掉仍和常见大纲一样，换一个真正影响故事的选择、关系或看待事情的角度。尊重读者本来想要的熟悉感，不强求猎奇。
+让读者能想象故事里真正发生的事。需要变化时看人物为什么非做不可、谁会被影响。故事可以松弛、幽默、无反转，也可以激烈。用人物自己的愿望、回避和决定推进。不要拿大道理、虚构的市场判断或“抓住读者”一类宣传话充数。
+titles 给一到五个能单独成立的不同备选，宁少勿凑数，angle 只写指向书中哪件事，不推销。genre 为题材，theme 写这本书关心的事，hook 是一句故事，intro 是不剧透的简介。
+match 只列确有依据的口味取舍，world 为必要的背景，cast 只写发挥作用的人。outline 展开有因果和结局的全书总纲。人物数量、线索、分卷、节奏服从故事。volumes 至少一卷，可不等长；每卷 end 是递增的结束章号，最后一卷 end 必须为 {n}。plot 写卷内发展，turn 写它留下的变化，可以很小。clues 只记值得回看的前后呼应，可空。ending 说清最后的处境。
+chapters 先提供前{min(n,5)}章的章名与细纲，event 为具体事件，payoff 为本章值得保留的地方，可以只是一段相处。无须章章留钩。"""
         if plan:
             data['原版方案']=plan
             task+='根据本次补充另做新版，保留被认可的核心。'
     else:
         data['方案']={k:v for k,v in plan.items() if k!='chapters'}
         if kind=='titles':
-            task='为同一故事重新拟5个差异明显、有辨识度的书名，不重复已有标题。每个附angle说明。'
+            task='为同一故事重新拟一到五个差异明显、有辨识度的书名，不重复已有标题。每个附angle说明。'
         elif kind=='more':
             start=len(plan['chapters'])+1
             end=min(start+9,n)
             data['最近章纲']=plan['chapters'][-10:]
-            task=f'从第{start}章至第{end}章，依序写恰好{end-start+1}条标题、具体事件细纲event和本章回报payoff。对照卷界与伏笔，结局只在最后一章兑现。'
+            task=f'从第{start}章至第{end}章，依序写恰好{end-start+1}条标题、具体事件细纲event和本章看点payoff。对照卷界、人物进展与伏笔，按全书构思安排收尾，无须逐章反转。不写正文。'
         else:
             num=len(pages)+(kind=='draft')
             data['近期章纲']=plan['chapters'][max(0,num-5):num]
@@ -86,12 +83,15 @@ chapters 仅写前{min(n,5)}章，严格按卷序，对每章给具体标题、�
                   if kind=='draft' else '只审阅近章正文中的最后一章。核偏好、禁忌、人物动机、前后连贯与语言。strength指出要保留的内容，fit说明是否符合读者要求。issues最多五条，quote必须逐字摘自该章原文，没有问题可空。')
             if kind=='revise':
                 task='精修最近一章。按反馈实改，不能复述原章或压缩为梗概。约'+str(spec['size'])+'字，保留原有事件和有个人声音的句子。只输出body完整正文及state新终态。'
-    return intro+craft.VOICE+'\n技法参考\n'+reference(horror,kind in ('draft','revise','review'))+'\n本次任务\n'+task+'\n创作资料\n'+json.dumps(data,ensure_ascii=False)
+    style=craft.VOICE if kind in ('draft','revise','review') and spec.get('guidance',False) else ''
+    return intro+style+'\n可选参考\n'+(reference(horror,True) if spec.get('guidance',False) else '')+'\n本次任务\n'+task+'\n创作资料\n'+json.dumps(data,ensure_ascii=False)
 
 def verify(value,schema):
     kind=schema['type']
     if kind=='object':
         return isinstance(value,dict) and value.keys()==schema['properties'].keys() and all(verify(value[k],s) for k,s in schema['properties'].items())
+    if kind=='integer':
+        return type(value) is int
     if kind=='array':
         return isinstance(value,list) and all(verify(item,schema['items']) for item in value)
     return isinstance(value,str) and bool(value.strip())
@@ -138,19 +138,18 @@ def cli(kind,message,stop,model):
 def generate(kind,spec,plan,pages,note,stop,config,memory):
     route=config['provider']
     model=config['model']
-    context=models.PROVIDERS[route][3]+' 本模型创作补充：'+config.get('tip','')
+    context=models.hint(config,spec.get('guidance'),kind in ('plan','more','titles'))
     message=prompt(kind,spec,plan,pages,note)+'\n'+context+'\n当前有效的作者反馈（本次指示优先）'+json.dumps(memory,ensure_ascii=False)
     v=cli(kind,message,stop,model) if route=='codex' else models.call(config,message,SCHEMAS[kind])
     if not verify(v,SCHEMAS[kind]):
         raise ValueError('返回结果缺少必要内容，请重试。')
-    if 'titles' in v and (len(v['titles'])!=5 or len({a['name'].strip() for a in v['titles']})!=5):
-        raise ValueError('没有得到五个不同的标题，请重试。')
+    if 'titles' in v and (not 1<=len(v['titles'])<=5 or len({a['name'].strip() for a in v['titles']})!=len(v['titles'])):
+        raise ValueError('标题为空、过多或重复，请重试。')
     n=spec['count']
     if kind=='plan':
-        if len(v['volumes'])!=min(8,max(1,round(n**0.5/2)),n) or len(v['chapters'])!=min(n,5) or any(not v[k] for k in ['cast','clues','match']):
+        if not v['volumes'] or len(v['chapters'])!=min(n,5):
             raise ValueError('返回的卷数或章数不符，请重试。')
-        for part,(a,b) in zip(v['volumes'],split(n,len(v['volumes']))):
-            part.update(start=a,end=b)
+        ranges(n,v['volumes'])
     if kind=='more' and len(v['chapters'])!=min(n-len(plan['chapters']),10):
         raise ValueError('续写章纲数量不符，未覆盖原稿。')
     if kind=='review':

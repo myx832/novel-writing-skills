@@ -101,6 +101,9 @@ def guidance(provider,genre,model):
     text=(SKILL/'references/03-model-optimization-profiles.md').read_text(encoding='utf8')
     chunks=re.split(r'(?m)^### \d+\. ',text)
     patch=chunks[1+tags.index(tag)].split('\n## ')[0] if tag in tags else ''
+    # Exclude the model rankings, diagnoses and unrelated settings.
+    blocks=re.findall(r'```(?:text)?\s*(.*?)```',patch,re.S)
+    patch=blocks[0].strip() if blocks else ''
     extra=[]
     for line in (SKILL/'memory/evolution_ledger.jsonl').read_text(encoding='utf8').splitlines():
         if not line.strip():
