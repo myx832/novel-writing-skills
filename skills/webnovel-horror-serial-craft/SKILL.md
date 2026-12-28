@@ -58,3 +58,10 @@ description: 中文长篇灵异、恐怖、规则怪谈及悬疑网文的创作�
 更新本书的 [长期记忆台账](templates/continuity-ledger.md)：正文版本、确证终态、未证猜测、物件/能力/伤势、当前知情、未解决的实际事件和远程承诺。正文、细纲、长期记忆与学习档应按授权增量同步原文档，不重复建相同文件；实际读取当前版本、版本冲突先查、写后读回核对历史与新稿。不擅自给试稿标已定稿，不发布或修改未授权章节。长期运行只由宿主真实调度承担。
 
 格式模板是后台工具，不能作为小说章节内的栏目。可复制 [单章工作卡](templates/chapter-card.md) 和 [审稿证据模板](templates/review-report.md)。
+
+## 7. 2.0 执行入口（沿用以上全部规则）
+
+- 开书、续写、整章重写先从[人物和关系](references/characters.md)、[文风校准](references/voice.md)、[追读情绪](references/emotion.md)、[作者纠错](references/feedback.md)选择本次涉及项。跨案查[防疲劳](references/variety.md)，回收查[伏笔](references/threads.md)，交锋查[成长](references/growth.md)。只审时只报告，不自动建档。
+- 长篇项目开始和恢复先查原档、最新授权、实际宿主能力及[执行说明](references/execution.md)。严格档按说明使用本地脚本和六岗位三轮协作。不能运行或证据不足就列明降级、保留待审。小段试写、单项诊断无需整套建档。
+- [分歧处理](references/decisions.md)和[执行记录](templates/execution.md)用于交稿前复核。冷读者另起空白会话，只给阅读邀请和读者可见正文，绝不能把本入口或评分目标发过去。工具只核可观测项，主笔逐条查实依据，作者单独决定是否定稿。
+- 严格项目建档时按真实学习批次配置篇段门槛，每章要求四项时使用 `--sources 4`。创作任务不加载测试用例，防止练习中的情节渗入新书。
