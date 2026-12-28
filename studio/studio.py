@@ -3,7 +3,7 @@
 import json, os, secrets, sqlite3, sys, threading, time, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import writer, craft, models, library, directions
+import writer, craft, models, library, directions, reader, taste, calibration
 
 ROOT=Path(__file__).resolve().parent
 HOME=Path(os.getenv('SHIYE_HOME') or Path.home()/'Library/Application Support/Shiye')
@@ -36,36 +36,40 @@ def put(key,value):
 def stamp():
     return int(time.time()*1000)
 
-def save(book,confirm=False):
+def save(book,confirm=False,feedback=None):
     book.update(rev=book.get('rev',0)+1,time=stamp())
-    library.write(book,confirm)
+    library.write(book,confirm,feedback)
     return book
 
 def prefs():
     return get('prefs',dict(like='',avoid='',routes={k:dict(provider='codex',model='',tip='') for k in ['plan','draft','review']},learn=True))
 
-def remember(rule,scope,model):
+def updated_memory(rule,scope,model):
     if not rule.strip():
-        return
+        raise ValueError('请填写反馈。')
+    rule=rule.strip()
+    if len(rule)>5000:
+        raise ValueError('反馈超过 5000 字，请分条保存。')
     memory=library.memory(scope) if scope!='all' else get('memory',[])
     for row in memory:
         if (row['rule'],row['scope'],row['model'])==(rule,scope,model):
-            row.update(count=row['count']+1,time=stamp(),active=True)
+            if row['active']:
+                row.update(count=row['count']+1,time=stamp())
             break
     else:
-        memory.append(dict(rule=rule[:600],scope=scope,model=model,time=stamp(),active=True,count=1,id=secrets.token_hex(6)))
+        memory.append(dict(rule=rule,scope=scope,model=model,time=stamp(),active=True,count=1,id=secrets.token_hex(6)))
+    return memory
+
+def remember(rule,scope,model):
+    memory=updated_memory(rule,scope,model)
     if scope=='all': put('memory',memory)
     else: library.set_memory(scope,memory)
 
 def state():
-    books=[]
-    for key in library.keys():
-        b=library.query(key)
-        books.append(dict(id=b['id'],time=b['time'],name=b['name'],genre=b['plan']['genre'],count=b['spec']['count'],
-                          pages=len(b['pages']),intro=b['plan']['hook'],demo=b.get('demo',False)))
+    books,unavailable=library.shelf()
     available=models.available()
     available['codex']['ready']=bool(writer.CODEX)
-    return dict(books=sorted(books,key=lambda b:-b['time']),prefs=prefs(),providers=available,
+    return dict(books=books,unavailable=unavailable,prefs=prefs(),providers=available,
                 memory=sorted(get('memory',[]),key=lambda m:-m['time']),task=task)
 
 def check_book(data):
@@ -97,6 +101,39 @@ def route_id(config):
 
 def work(data,b):
     action=data['kind']
+    if action in ('assess','probe','contrast','calibrate'):
+        with lock:
+            cfg=prefs()['routes'][data['stage'] if action in ('probe','calibrate') else 'review']
+            task['model']=route_id(cfg)
+        def progress(msg):
+            with lock:
+                task.update(message=msg)
+        if action=='calibrate':
+            result=calibration.run(cfg,stop,progress)
+            with lock,db:
+                record=dict(result,model=route_id(cfg),time=stamp())
+                put('calibration',[record]+get('calibration',[])[:9])
+                task.update(calibration=record)
+        elif action=='probe':
+            progress('测试已保存岗位 · 仅发送固定字段')
+            elapsed=reader.probe(cfg,stop)
+            with lock:
+                task.update(elapsed=elapsed,stage=data['stage'])
+        elif action=='contrast':
+            progress('比较情节成因、人物选择与后果')
+            src={f'方向{i+1}':option['story'] for i,option in enumerate(data['options'])}
+            result=reader.evaluate('contrast',src,cfg,stop,{k:data['spec'].get(k) for k in ('wish','genre','like','avoid','feedback')})
+            with lock:
+                task.update(comparison=result,options=data['options'],spec=data['spec'],warnings=directions.overlaps(data['options']))
+        else:
+            def commit(result):
+                with lock:
+                    if stop.is_set():
+                        raise ValueError('已停止。')
+                    library.local_write(b['id'],'reader.'+str(data['i']),result)
+                    task.update(done=task['done']+1,index=data['i'])
+            taste.assess(b,data['i'],cfg,stop,progress,commit)
+        return
     spec=dict(b['spec'] if b else data['spec'])
     if action=='plan' and data.get('repitch'):
         spec.pop('selected',None)
@@ -105,6 +142,8 @@ def work(data,b):
     note=data.get('note','')
     if spec.get('keywords'):
         spec['keywords']=directions.words(spec['wish'])
+    if action in ('plan','paths') and note.strip():
+        spec['feedback']=[*spec.get('feedback',[]),note.strip()]
     if action=='paths':
         cfg=settings['routes']['plan']
         with lock:
@@ -114,10 +153,11 @@ def work(data,b):
         if stop.is_set():
             raise ValueError('已停止。')
         with lock:
-            task.update(options=paths,spec=spec)
+            task.update(options=paths,spec=spec,warnings=directions.overlaps(paths,data.get('previous')))
         return
     if action=='plan' and data.get('selected'):
         spec['selected']=data['selected']
+    used={}
     def run(kind,extra=''):
         stage={'review':'review','draft':'draft','revise':'draft'}.get(kind,'plan')
         config=settings['routes'][stage]
@@ -128,12 +168,29 @@ def work(data,b):
             task['message']=dict(plan='构思书名与全书大纲',titles='重拟书名',draft='写第 %d 章'%((len(b['pages']) if b else 0)+1),
                 more='展开后续章纲',revise='修改人物语言与场景',review='逐段审读与核对偏好')[kind]
             task['model']=key
-            rules=craft.recall(get('memory',[])+library.memory(b['id'] if b else ''),b['id'] if b else '',key)
+            bid=b['id'] if b else ''
+            notes=library.memory(bid)
+            # Raw edit examples must not leak into planning or review.
+            notes=[r for r in notes if (stage=='draft' and settings.get('learn')) or not
+                   (r.get('auto') or r['rule'].startswith('作者将「'))]
+            rules=craft.recall(get('memory',[])+notes,bid,key)
+            signals=taste.guidance(bid,stage,key) if settings.get('learn') and kind!='titles' else []
+            used[kind]=[r['lens'] for r in signals]
+            for r in signals:
+                rules.append('曾获本人认可，仅当适合当前场景时参考。'+r['hint'])
             if spec.get('guidance') and kind in ('draft','review','revise'):
                 _,guide=library.guidance(config['provider'],spec['genre'],config['model'])
                 rules.append('下列条目只供有需要时参考，所有节拍和数字建议均可舍弃。'+guide)
             if b and kind in ('draft','revise','review','more'):
-                rules.append(library.recall(b['id'],len(b['pages'])+int(kind!='review' and kind!='revise')))
+                chapter=len(b['pages'])+int(kind in ('draft','more'))
+                outlines=b['plan']['chapters']
+                if kind=='more':
+                    chapter=len(outlines)+1
+                    focus=outlines[-3:]
+                else:
+                    focus=outlines[max(0,chapter-1):chapter]
+                topic_text=' '.join(x for item in focus for x in item.values() if isinstance(x,str))
+                rules.append(library.recall(b['id'],chapter,focus=topic_text))
         pages=safe_pages(b['pages']) if b and kind!='plan' else []
         plan=dict(b['plan'],selectedTitle=b['name']) if b else None
         v=writer.generate(kind,spec,plan,pages,note+'\n'+extra,stop,config,rules)
@@ -150,6 +207,8 @@ def work(data,b):
             task.update(book=b['id'],done=task['done']+1)
     def expand():
         v,_=run('more')
+        for c in v['chapters']:
+            c['applied']=used.get('more',[])
         b['plan']['chapters'].extend(v['chapters'])
         checkpoint()
     def review():
@@ -173,15 +232,16 @@ def work(data,b):
             p.pop()
         cfg=settings['routes']['draft']
         tag,_=library.guidance(cfg['provider'],spec['genre'],cfg['model'])
-        v.update(model=key,signals=craft.audit(v['body'],p),radar=library.radar(v['body'],tag),tag=tag)
+        v.update(applied=used.get('revise' if rewrite else 'draft',[]),model=key,signals=craft.audit(v['body'],p),radar=library.radar(v['body'],tag),tag=tag)
         p.append(v)
         checkpoint()
     if action=='plan':
-        result,key=run('plan')
-        if b and data.get('repitch') and result['outline'].strip()==b['plan']['outline'].strip():
+        result,key=run('plan','另选故事的起因或关系，旧版只用于避重。' if data.get('repitch') else '')
+        if b and data.get('repitch') and writer.fingerprint(result['outline'])==writer.fingerprint(b['plan']['outline']):
             raise ValueError('总纲与原版相同，未新增副本，请重试。')
         b=create(spec,result)
         b['planner']=key
+        b['applied']=used.get('plan',[])
         b['instruction']=note
         checkpoint()
     elif action=='titles':
@@ -221,6 +281,8 @@ def api(command,data):
         return state()
     if command=='poll':
         return task
+    if command=='calibrations':
+        return get('calibration',[])
     if command=='notes':
         return library.memory(data['id'])
     if command=='search':
@@ -240,6 +302,30 @@ def api(command,data):
         return task
     if task.get('status')=='running':
         raise ValueError('生成进行中，完成或停止后再修改。')
+    if command in ('insight','respond','undo','mute','pin','pair','choosePair'):
+        b=check_book(data)
+        key=b['id']
+        i=data.get('i',-1)
+        if type(i)!=int or not -1<=i<len(b['pages']):
+            raise ValueError('评审范围无效。')
+        if command=='pair':
+            return taste.pair(b,i)
+        if command=='choosePair':
+            if not prefs()['learn']:
+                raise ValueError('请先开启偏好学习。')
+            return taste.choose(b,i,data['versions'],data['choice'],data['lens'],data.get('reason',''))
+        if command=='respond':
+            if not prefs()['learn']:
+                raise ValueError('请先开启偏好学习。')
+            taste.respond(b,i,data['token'],data['row'],data['value'],data.get('reason',''))
+        if command=='undo':
+            taste.undo(key,data['uid'])
+        if command=='mute':
+            taste.toggle(key,data['uid'])
+        if command=='pin':
+            return library.pin_change(b,data)
+        return dict(report=taste.report(b,i),trends=taste.trends(key),log=taste.log(key)[-60:],
+                    pins=library.pins(key),lenses=list(taste.LENSES))
     if command=='prefs':
         for stage in ['plan','draft','review']:
             c=data['routes'][stage]
@@ -252,7 +338,11 @@ def api(command,data):
         if 'rule' in data:
             if data['scope']!='all':
                 get(data['scope'])
-            remember(data['rule'],data['scope'],data['model'])
+            scope=data['scope']
+            records=get('memory',[]) if scope=='all' else library.memory(scope)
+            if any(not r['active'] and r['model']==data['model'] and r['rule']==data['rule'].strip() for r in records):
+                raise ValueError('这条反馈已停用。需要恢复时，请到原记录点击启用。')
+            remember(data['rule'],scope,data['model'])
         else:
             scope=data['scope']
             records=get('memory',[]) if scope=='all' else library.memory(scope)
@@ -263,12 +353,20 @@ def api(command,data):
             else: library.set_memory(scope,records)
     elif command=='start':
         b=check_book(data) if data.get('id') else None
-        if data['kind'] not in ('plan','paths','titles','more','review','revise','draft') or (not b and data['kind'] not in ('plan','paths')):
+        kind=data['kind']
+        if kind in ('probe','calibrate') and data.get('stage') not in ('plan','draft','review'):
+            raise ValueError('无此岗位')
+        if kind=='assess' and (not b or type(data.get('i'))!=int or not -1<=data['i']<len(b['pages'])):
+            raise ValueError('评审对象不存在')
+        if kind=='contrast' and (len(data['options'])!=3 or not all(isinstance(x.get('story'),str) for x in data['options'])):
+            raise ValueError('请选择三个方向。')
+        if kind not in ('plan','paths','titles','more','review','revise','draft','assess','probe','contrast','calibrate') or (not b and kind not in ('plan','paths','probe','contrast','calibrate')):
             raise ValueError('请先开书')
-        validate_spec(b['spec'] if b else data['spec'])
+        if kind not in ('probe','calibrate'):
+            validate_spec(b['spec'] if b else data['spec'])
         if b and data['kind']=='revise' and len(b['pages'])==b.get('sealed',0):
             raise ValueError('已定稿章节不可覆盖。')
-        if b and data['kind'] in ('draft','more') and any(p.get('pending') for p in b['pages']):
+        if b and data['kind'] in ('draft','more','revise') and any(p.get('pending') for p in b['pages']):
             raise ValueError('正文有改动，请先核对并保存修改章的章末状态。')
         if data['kind'] in ('review','revise') and not b['pages']:
             raise ValueError('请先生成正文')
@@ -287,6 +385,7 @@ def api(command,data):
         return save(b,True)
     elif command=='edit':
         b=check_book(data)
+        feedback=None
         field=data['field']
         value=data['value'].strip()
         if not value:
@@ -299,6 +398,8 @@ def api(command,data):
             b['name']=value[:120]
         elif field in ('intro','hook','outline','ending','theme','world'):
             b['plan'][field]=value
+            if field=='outline':
+                b['applied']=[]
         elif field in ('event','title','payoff'):
             b['plan']['chapters'][data['i']][field]=value
         elif field in ('body','state'):
@@ -306,17 +407,22 @@ def api(command,data):
             p=b['pages'][i]
             if field=='body':
                 if prefs()['learn'] and not b.get('demo'):
-                    rule=craft.learn_diff(p['body'],value)
-                    remember(rule,b['id'],p['model'])
+                    feedback=library.memory(b['id'])
+                    for rule in craft.learn_diffs(p['body'],value):
+                        if not any(r['rule']==rule and r['model']==p['model'] for r in feedback):
+                            feedback.append(dict(id=secrets.token_hex(6),active=False,auto=True,
+                                time=stamp(),count=1,scope=b['id'],rule=rule,model=p['model']))
                 p.update(signals=craft.audit(value,b['pages'][:i]),pending=True,radar=library.radar(value,p.get('tag','gpt')))
                 p.pop('review',None)
                 p.pop('length_note',None)
             else:
                 p.pop('pending',None)
+            if field=='body':
+                p['applied']=[]
             p[field]=value
         else:
             raise ValueError('不支持的修改')
-        return save(b)
+        return save(b,feedback=feedback)
     elif command=='restore':
         b=check_book(data)
         old=api('open',data)

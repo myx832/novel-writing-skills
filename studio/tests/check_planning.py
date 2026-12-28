@@ -14,7 +14,7 @@ def run(root):
         if kind=='paths':
             return dict(options=[dict(title=str(i),story=str(i),draw='D',risk='R') for i in range(3)])
         assert kind in ('plan','more'), kind
-        chapters=[dict(title=str(i),event='E',payoff='P') for i in range(7 if kind=='more' else 5)]
+        chapters=[dict(title=str(i+5 if kind=='more' else i),event='E',payoff='P') for i in range(7 if kind=='more' else 5)]
         if kind=='more':
             return dict(chapters=chapters)
         return dict(genre='T',theme='T',hook='H',intro='I',match=[],world='W',cast=[],clues=[],

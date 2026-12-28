@@ -13,7 +13,7 @@ for skill in webnovel-craft-master webnovel-anti-ai-craft webnovel-horror-serial
     mkdir -p "$res/skills/$skill"
     cp "$skills/$skill/SKILL.md" "$res/skills/$skill/"
 done
-for rel in webnovel-craft-master/references/chapter-craft.md webnovel-horror-serial-craft/references/horror-and-serial-techniques.md novel-workbench-ultra/references/03-model-optimization-profiles.md novel-workbench-ultra/scripts/memory_engine.py novel-workbench-ultra/scripts/novel_radar.py novel-workbench-ultra/memory/anti_patterns_dynamic.json novel-workbench-ultra/memory/evolution_ledger.jsonl; do
+for rel in webnovel-craft-master/references/chapter-craft.md webnovel-horror-serial-craft/references/horror-and-serial-techniques.md novel-workbench-ultra/references/03-model-optimization-profiles.md novel-workbench-ultra/references/04-anti-ai-and-living-human.md novel-workbench-ultra/scripts/memory_engine.py novel-workbench-ultra/scripts/novel_radar.py novel-workbench-ultra/memory/anti_patterns_dynamic.json novel-workbench-ultra/memory/evolution_ledger.jsonl; do
     mkdir -p "$res/skills/$(dirname "$rel")"
     cp "$skills/$rel" "$res/skills/$rel"
 done
@@ -25,8 +25,8 @@ cat > "$target/Contents/Info.plist" <<'PLIST'
 <key>CFBundleDisplayName</key><string>拾页</string>
 <key>CFBundleName</key><string>拾页</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>2</string>
-<key>CFBundleShortVersionString</key><string>1.1</string>
+<key>CFBundleVersion</key><string>4</string>
+<key>CFBundleShortVersionString</key><string>1.2.0</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PLIST

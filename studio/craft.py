@@ -31,14 +31,22 @@ def audit(body,pages):
         hits.append(dict(line=len(parts),quote=body[-80:],problem='连续三章用声音收尾'))
     return hits[:18]
 
-def learn_diff(before,after):
+def learn_diffs(before,after):
     def parts(t):
         return [i.strip() for i in t.splitlines() if i.strip()]
     a,b=parts(before),parts(after)
+    result=[]
     for tag,i,j,x,y in difflib.SequenceMatcher(None,a,b,autojunk=False).get_opcodes():
-        if tag=='replace' and 3<=len(b[x])<=200 and len(a[i])<=200:
-            return '作者将「'+a[i]+'」改为「'+b[x]+'」。借鉴表达上的取舍，不搬人名事件。'
-    return ''
+        if tag=='replace':
+            for left,right in zip(a[i:j],b[x:y]):
+                if 3<=len(right)<=200 and len(left)<=200:
+                    result.append('作者将「'+left+'」改为「'+right+'」。借鉴表达上的取舍，不搬人名事件。')
+                    if len(result)>=5:
+                        return result
+    return result
+
+def learn_diff(before,after):
+    return next(iter(learn_diffs(before,after)),'')
 
 def recall(memory,book,model):
     active=[m for m in memory if m['active'] and m['scope'] in ('all',book) and m['model'] in ('all',model)]

@@ -1,5 +1,5 @@
 """Branching concept notes, with no chapter prose."""
-from writer import verify, cli, SCHEMAS
+from writer import verify, cli, SCHEMAS, fingerprint
 import models, json, re
 
 
@@ -21,9 +21,27 @@ def explore(spec,config,stop,notes,previous=None,note=''):
     result=cli('paths',message,stop,config['model']) if provider=='codex' else models.call(config,message,SCHEMAS['paths'])
     if not verify(result,SCHEMAS['paths']) or len(result['options'])!=3 or len({v['story'] for v in result['options']})<3:
         raise ValueError('创意方向不足三种，请补充一点阅读偏好后重试。')
-    seen={v['story'].strip() for v in (previous or [])}
+    seen={fingerprint(v['story']) for v in (previous or [])}
     for item in result['options']:
-        if item['story'].strip() in seen:
+        if fingerprint(item['story']) in seen:
             raise ValueError('有重复方向，已保留原来的选择。请重试。')
-        seen.add(item['story'].strip())
+        seen.add(fingerprint(item['story']))
     return result['options']
+
+def overlaps(options,previous=None):
+    """Flag similar wording, without deciding whether a premise is original."""
+    from difflib import SequenceMatcher
+    seen=[('上组方向 '+str(i),fingerprint(x['story'])[:1000])
+          for i,x in enumerate(previous or [],1)]
+    warnings=[]
+    for i,item in enumerate(options,1):
+        label='方向 '+str(i)
+        text=fingerprint(item['story'])[:1000]
+        for other,old in seen:
+            if min(len(text),len(old))<14:
+                continue
+            match=SequenceMatcher(None,old,text,autojunk=False)
+            if match.ratio()>=0.70:
+                warnings.append(f'{other} 与{label}有较多相同表述。看看人物的选择和后果是否真的不同。')
+        seen.append((label,text))
+    return warnings

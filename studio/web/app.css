@@ -17,3 +17,10 @@ dialog{max-width:min(780px,94vw);width:100%;max-height:90vh;color:var(--ink)}dia
 .tags button:hover{background:#dcece2}
 .composer #wish{height:84px;margin-bottom:6px}
 @media(max-width:650px){.foot .tools,.foot .tools button{width:100%}}
+.finding{padding:18px 0;border-top:1px solid var(--line);margin-top:16px}
+.finding>b,.finding .row>b{font-family:var(--serif);color:var(--green);font-size:18px}
+.finding blockquote{margin:12px 0;background:#f2f5ed;padding:10px 16px}
+#insights .tools,.box>.tools{margin-top:12px}
+dialog:has(.compare){width:min(1060px,94vw)}
+.compare section{max-height:48vh;overflow:auto;border:1px solid var(--line);padding:16px;border-radius:12px}
+.compare h2{position:sticky;top:0;background:#fffefa}
