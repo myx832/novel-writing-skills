@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "description": "novel-workbench-ultra 动态进化雷达词库（由 evolve_skill.py 维护，novel_radar.py 自动加载）",
+  "patterns": [
+    {
+      "kind": "blacklist",
+      "pattern": "像一块投入湖面的石子",
+      "status": "active",
+      "note": "AI 高频泛滥比喻",
+      "source": "初始种子",
+      "added_at": "2026-12-28 21:35"
+    },
+    {
+      "kind": "blacklist",
+      "pattern": "空气中弥漫着",
+      "status": "active",
+      "note": "翻译腔高频环境贴纸",
+      "source": "初始种子",
+      "added_at": "2026-12-28 21:35"
+    },
+    {
+      "kind": "regex",
+      "pattern": "眼中闪过一丝[^，。！？\\n]{1,6}",
+      "status": "active",
+      "note": "AI 经典万能微表情贴纸",
+      "source": "初始种子",
+      "added_at": "2026-12-28 21:35"
+    }
+  ]
+}

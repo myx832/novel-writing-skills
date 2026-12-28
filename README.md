@@ -13,6 +13,7 @@
 - [创作与编辑入口](skills/webnovel-craft-master/SKILL.md)
 - [**恐怖灵异长篇创作与审稿 Skill**](skills/webnovel-horror-serial-craft/SKILL.md)：完整可复用专题，含已整理方法、作者可配置硬要求、鬼的自主行为、长程记忆、自然过渡、原文研究、实审和[验收场景](skills/webnovel-horror-serial-craft/references/acceptance-tests.md)。[安装与使用](skills/webnovel-horror-serial-craft/README.md)；不替代其他通用技能，不自动登录、发布或保证模型/代理可用。
 - [长篇全流程](skills/webnovel-full-pipeline/SKILL.md)
+- [**自进化全能网文工作台（v2.0）**](skills/novel-workbench-ultra/SKILL.md)：融合开源工作台优点，含深度生成×中度拆解×表层表达三层引擎、遇盲必搜知识沉淀、300 万字+ SQLite FTS5 十二维超持久记忆（`memory_engine.py`）、9 大模型专属调教与异构路由、去 AI 雷达（`novel_radar.py`）与自进化引擎（`evolve_skill.py`）。[使用说明](skills/novel-workbench-ultra/README.md)
 - [中文分章写作](skills/chinese-novelist/SKILL.md)
 - [悬疑与规则叙事](skills/fanqie-suspense-playbook/SKILL.md)
 - [剧情压力测试](skills/webnovel-plot-auditor/SKILL.md)
