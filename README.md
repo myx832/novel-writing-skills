@@ -11,6 +11,7 @@
 先读创作与编辑入口。按任务整目录复制所需 Skill，保持引用相对路径。已有小说遵循自己的叙述风格、正文事实与授权范围。
 
 - [创作与编辑入口](skills/webnovel-craft-master/SKILL.md)
+- [**恐怖灵异长篇创作与审稿 Skill**](skills/webnovel-horror-serial-craft/SKILL.md)：完整可复用专题，含已整理方法、作者可配置硬要求、鬼的自主行为、长程记忆、自然过渡、原文研究、实审和[验收场景](skills/webnovel-horror-serial-craft/references/acceptance-tests.md)。[安装与使用](skills/webnovel-horror-serial-craft/README.md)；不替代其他通用技能，不自动登录、发布或保证模型/代理可用。
 - [长篇全流程](skills/webnovel-full-pipeline/SKILL.md)
 - [中文分章写作](skills/chinese-novelist/SKILL.md)
 - [悬疑与规则叙事](skills/fanqie-suspense-playbook/SKILL.md)

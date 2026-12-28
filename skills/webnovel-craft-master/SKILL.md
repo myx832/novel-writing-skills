@@ -9,6 +9,7 @@ description: 中文小说的通用创作与编辑入口。用于开书、设计�
 
 ## 先确认这次要做什么
 
+- **恐怖／灵异／规则怪谈长篇**：读取 [恐怖灵异长篇专项技法](../webnovel-horror-serial-craft/SKILL.md)，创作真正非人的事件、跨案长线、现实过渡、原文学习及恐怖品质验收；不替换通用规则。
 - **新书开发**：按需读取[通用小说开发与生产框架](references/universal-novel-production-system.md)。全书案例从[案例目录](references/case-studies/README.md)进入。
 
 - **开书或大改结构**：明确读者会因何点开、愿意为什么留下、最终期待什么兑现。做全书主线、关键人物与关系、阶段承诺与回收。总纲标明已锁定的锚点和可变走法。
