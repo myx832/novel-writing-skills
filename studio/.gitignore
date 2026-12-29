@@ -1,0 +1,8 @@
+*.db*
+*.sqlite*
+*.app/
+*.log
+example.json
+data/
+books/
+__pycache__/

@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "description": "各模型实测写作/审稿得分轨迹（由 evolve_skill.py score-model 维护，初始为空，随真实使用累积）",
+  "models": {}
+}
