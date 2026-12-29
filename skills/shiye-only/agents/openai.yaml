@@ -1,0 +1,4 @@
+interface:
+  display_name: "拾页 · 严格执行工作台任务"
+  short_description: "按单书任务逐条执行，核查错章、越界、知情、重复和交付证据"
+  default_prompt: "使用 $shiye-only，严格执行拾页工作台当前派单，核对范围、要求、禁写和停点，只交付本次任务。"
